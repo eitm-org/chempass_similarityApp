@@ -57,6 +57,8 @@ function(input, output, session) {
   clustering_done <- reactiveVal(FALSE)
   NMD_plotting_done <- reactiveVal(FALSE)
   tanimoto_matrix <- reactiveVal(NULL)
+  tanimoto_similarity_slot <- reactiveVal(NULL) # similarity (not distance) matrix for download
+  two_list_similarity_slot <- reactiveVal(NULL) # target x reference similarity matrix for two-list download
   merged_matrix <- reactiveVal(NULL)
   results_data <- reactiveVal(NULL)
   missing_data <- reactiveVal(NULL)
@@ -287,7 +289,7 @@ function(input, output, session) {
       
       # change the column names 
       colnames(mixed_input) <- case_when(
-        tolower(colnames(mixed_input)) %in% c("id","cid", "smiles", "dtxsid") ~ "ID",
+        tolower(colnames(mixed_input)) %in% c("id","cid", "smile", "smiles", "dtxsid") ~ "ID",
         tolower(colnames(mixed_input)) %in% c("name", "names") ~ "Name"
         
       )
@@ -296,19 +298,24 @@ function(input, output, session) {
       
       #' trims the white spaces around text in input
       mixed_input$ID <- trimws(mixed_input$ID)
-      mixed_input$Name <- trimws(mixed_input$Name)
+      #' Name column is optional; if absent, names are assigned downstream
+      #' (PubChem Title, or SMILES_n in the no-PubChem path)
+      if (has_names) {
+        mixed_input$Name <- trimws(mixed_input$Name)
+      }
       
       
       ######################
       # duplicates message in app
       ######################
       # Check for duplicates
-      duplicated_smiles <- mixed_input[duplicated(mixed_input[["ID"]]), ]
-      
-      
+      #' drop = FALSE keeps a one-column (SMILES-only) input as a data frame
+      duplicated_smiles <- mixed_input[duplicated(mixed_input[["ID"]]), , drop = FALSE]
+
+
       if (NROW(duplicated_smiles) > 0) {
-        
-        mixed_input <- mixed_input[!duplicated(mixed_input[["ID"]]), ]
+
+        mixed_input <- mixed_input[!duplicated(mixed_input[["ID"]]), , drop = FALSE]
         
         sendSweetAlert(
           session,
@@ -322,9 +329,12 @@ function(input, output, session) {
         
       }
       
-      # Check for duplicates
-      duplicated_names <- mixed_input[duplicated(mixed_input[["Name"]]), ]
-      
+      # Check for duplicate names (only when a Name column was provided)
+      duplicated_names <- NULL
+      if (has_names) {
+        duplicated_names <- mixed_input[duplicated(mixed_input[["Name"]]), ]
+      }
+
       if (NROW(duplicated_names) > 0) {
         
         mixed_input <- mixed_input[!duplicated(mixed_input[["Name"]]), ]
@@ -921,7 +931,12 @@ function(input, output, session) {
     rownames(tanimoto_distance) <- merged_df$Name
     
     tanimoto_matrix(tanimoto_distance)
-    
+
+    #' keep the similarity matrix (labelled with compound names) for the download zip
+    colnames(tanimoto_similarity_df) <- merged_df$Name
+    rownames(tanimoto_similarity_df) <- merged_df$Name
+    tanimoto_similarity_slot(tanimoto_similarity_df)
+
     fingerprint_slot(fingerprints)
     
     
@@ -1882,7 +1897,12 @@ function(input, output, session) {
     
     colnames(tanimoto_similarity_df) <- comb$Name
     rownames(tanimoto_similarity_df) <- comb$Name
-    
+
+    #' keep the target (rows) x reference (columns) block for the download zip
+    two_list_similarity_slot(
+      tanimoto_similarity_df[target_list_name, ref_list_name, drop = FALSE]
+    )
+
     # Convert similarity matrix to a tidy data frame
     similarity_long <- as.data.frame(tanimoto_similarity_df) %>%
       mutate(target = rownames(tanimoto_similarity_df)) %>%
@@ -2092,7 +2112,15 @@ function(input, output, session) {
       comb_list <- file.path(temp_dir2, "molecular_properties_clusterMembership.csv")
       write.csv(comb_to_save_slot(), comb_list, row.names = FALSE)
       file_list2 <- c(file_list2, comb_list)
-      
+
+      #' saving the target x reference Tanimoto similarity matrix
+      if (!is.null(two_list_similarity_slot())) {
+        similarity_csv2 <- file.path(temp_dir2, "tanimoto_similarity_target_vs_reference.csv")
+        sim_to_write2 <- tibble::rownames_to_column(as.data.frame(two_list_similarity_slot()), "Target")
+        write.csv(sim_to_write2, similarity_csv2, row.names = FALSE)
+        file_list2 <- c(file_list2, similarity_csv2)
+      }
+
       # saving the invalid SMILES
       
       if(NROW(invalid_rows_comb_slot()) == 0) {
@@ -2246,8 +2274,20 @@ function(input, output, session) {
       write.table(data_to_write, missing_ID, row.names = FALSE, col.names = FALSE,
                   quote = FALSE, sep = ",")
       files_to_zip <- c(files_to_zip, missing_ID)
-      
-      
+
+
+      ####################################
+      #' saving the Tanimoto similarity matrix
+      ####################################
+
+      if (!is.null(tanimoto_similarity_slot())) {
+        similarity_csv <- file.path(temp_dir, "tanimoto_similarity_matrix.csv")
+        sim_to_write <- tibble::rownames_to_column(as.data.frame(tanimoto_similarity_slot()), "Name")
+        write.csv(sim_to_write, similarity_csv, row.names = FALSE)
+        files_to_zip <- c(files_to_zip, similarity_csv)
+      }
+
+
       
       ####################################
       #' Save the cluster PDF

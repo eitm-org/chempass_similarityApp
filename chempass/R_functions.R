@@ -586,7 +586,13 @@ NMDS Explained
 Heatmap Explained
 -------------------------------
   - Heatmap is generated with Tanimoto distance measure = (1 - Tanimoto similarity score)
-  - Heatmap is generated using the ComplexHeatmap() package, with clustering method for rows and columns set to ward.D2. 
+  - Heatmap is generated using the ComplexHeatmap() package, with clustering method for rows and columns set to ward.D2.
+
+tanimoto_similarity_matrix.csv Explained
+-------------------------------
+  - Pairwise Tanimoto similarity scores between all input compounds, calculated from the selected fingerprint type.
+  - Rows and columns are labelled with compound names; values range from 0 (no shared bits) to 1 (identical fingerprints).
+  - The heatmap, Butina clustering, silhouette scores and NMDS use the corresponding distance = (1 - Tanimoto similarity score).
 
 "
 
@@ -641,6 +647,12 @@ Butina_clusters pdf Explained
       - On each page, the first molecule displayed is the cluster center and the Tanimoto similarity between that cluster center and other cluster members are displayed below the compound name.
       - Typically, the minimum intra-cluster similarity score displayed here is = (1-clustering cutoff set by user).
       - Singletons are plotted per page.
+
+tanimoto_similarity_target_vs_reference.csv Explained
+-------------------------------
+  - Tanimoto similarity scores between every target compound (rows) and every reference compound (columns), calculated from the selected fingerprint type.
+  - Values range from 0 (no shared bits) to 1 (identical fingerprints).
+  - The top-3 most similar references per target shown in the app are taken from this matrix.
 
 
 "

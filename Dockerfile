@@ -1,17 +1,16 @@
-FROM rocker/shiny:latest
+FROM rocker/shiny:4.5.3
 
 LABEL maintainer="Kruttika Dabke <kdabke@emila.org>"
 
 # system libraries of general use
 RUN apt-get update && apt-get install --no-install-recommends -y \
-    pandoc \   
+    pandoc \
     libcurl4-gnutls-dev \
     libcairo2-dev \
     libxt-dev \
     libssl-dev \
     libssh2-1-dev \
-    libssl3 \
-    libxml2 \
+    libxml2-dev \
     wget \
     bzip2 \
     ca-certificates \
